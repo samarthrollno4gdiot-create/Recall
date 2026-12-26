@@ -118,8 +118,8 @@ export function HeyoDrawer({
 
   const modes: Array<{ id: HeyoMode; label: string; icon: typeof Sparkles }> = [
     { id: "memories", label: "Memories", icon: Sparkles },
-    { id: "search", label: "Google Search", icon: Globe },
-    { id: "maps", label: "Maps & Time", icon: MapPin },
+    { id: "search", label: "Web Search", icon: Globe },
+    { id: "maps", label: "Maps", icon: MapPin },
   ];
 
   return (
@@ -142,7 +142,7 @@ export function HeyoDrawer({
                 heyo
               </h2>
               <p className="text-xs text-[#6B7280] dark:text-[#8E96A4]">
-                Ask your memories, live web search, or Google Maps travel times
+                Works offline with zero API key — answers from your notes & quick links
               </p>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -225,10 +225,10 @@ export function HeyoDrawer({
                 </p>
                 <p className="text-sm text-[#5B6474] dark:text-[#8E96A4] leading-relaxed">
                   {mode === "memories"
-                    ? "Ask me anything across your saved notes, receipts, codes, and contacts."
+                    ? "Ask me anything across your saved notes, receipts, codes, and contacts — instant and offline."
                     : mode === "search"
-                      ? "I'll check live Google Search results and attach clickable source links."
-                      : "I'll look up places, directions, and travel times using Google Maps."}
+                      ? "I'll match saved notes and generate one-tap Google, DuckDuckGo, and Wikipedia links."
+                      : "I'll match saved addresses and open directions right in your chosen map app."}
                 </p>
               </div>
               <div className="space-y-2">
@@ -291,7 +291,7 @@ export function HeyoDrawer({
                   {!isUser && validSources.length > 0 && (
                     <div className="w-full max-w-[92%] space-y-1.5 px-1 pt-0.5">
                       <div className="text-[11px] font-medium text-[#6B7280] dark:text-[#8E96A4]">
-                        {msg.mode === "maps" ? "Google Maps places" : "Sources"}
+                        {msg.mode === "maps" ? "Map links" : "Search links"}
                       </div>
                       <div className="space-y-1.5">
                         {validSources.map((src, idx) => (
@@ -380,10 +380,10 @@ export function HeyoDrawer({
             disabled={isSending}
             placeholder={
               mode === "maps"
-                ? "Ask for places or travel times…"
+                ? "Find a place or saved address…"
                 : mode === "search"
-                  ? "Search the live web with heyo…"
-                  : "Message heyo…"
+                  ? "Search notes & open web links…"
+                  : "Message heyo (offline)…"
             }
             aria-label="Message heyo"
             className="flex-1 h-11 px-3.5 rounded-xl border border-[#E2E6EC] dark:border-[#242B39] bg-[#F9FAFB] dark:bg-[#0D1117] text-sm text-[#111827] dark:text-[#F3F4F6] placeholder:text-[#7C8594] dark:placeholder:text-[#6B7485] focus:outline-none focus:border-[#2563EB] dark:focus:border-[#5B8DF9]"

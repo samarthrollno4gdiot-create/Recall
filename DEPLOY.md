@@ -1,24 +1,27 @@
 # Publishing Recall Independently & To App Stores
 
-Recall is ready to run as an installable standalone app (**PWA**) and is pre-configured for **Capacitor** mobile builds.
+Recall runs **100% free with zero API keys**—everything works locally in the browser using built-in extraction, search, speech-to-text, and `localStorage`.
 
-## 1. Host independently (your own domain & URL)
-1. Push this repo to **GitHub**.
-2. Connect the repo to **Render**, **Railway**, or **Google Cloud Run**.
-3. Configure:
-   - **Build command:** `npm run build`
-   - **Start command:** `npx tsx server.ts`
-   - **Environment variable:** `GEMINI_API_KEY=<your key from Google AI Studio>`
-4. Copy your new live URL (for example `https://recall.yourdomain.com`).
+## 1. Host independently for free (no API key needed!)
+Because Recall no longer requires a server-side API key, you can deploy the built `dist/` folder to any free static host:
+
+- **Netlify / Vercel / Cloudflare Pages (fastest, always on):**
+  - Connect your GitHub repo.
+  - **Build command:** `npm run build`
+  - **Output directory:** `dist`
+  - **Environment variables:** *None needed!*
+- **Render / Railway (Node server):**
+  - **Build command:** `npm run build`
+  - **Start command:** `npx tsx server.ts`
+  - **Environment variables:** *None needed!*
 
 ## 2. Install immediately (no App Store wait)
 - **iPhone / iPad (Safari):** Open your live URL → **Share** → **Add to Home Screen**.
 - **Android (Chrome):** Open your live URL → **Install app**.
-- **Desktop (Chrome / Edge):** Click **Install** in the address bar (or inside Recall **Settings → Install Recall App**).
+- **Desktop (Chrome / Edge):** Click **Install** in the address bar (or inside Recall **Settings → Install on your device**).
 
 ## 3. Publish to Apple App Store & Google Play (Capacitor)
-Once your independent backend URL is live:
-1. Replace `server.url` in `capacitor.config.json` with your live HTTPS URL (so the mobile app calls your server-side `/api/*` Gemini routes without putting your API key inside the phone app).
+1. Optionally set `server.url` in `capacitor.config.json` to your live HTTPS URL (or remove `server.url` to bundle `dist/` completely inside the phone app for 100% offline use!).
 2. Run locally:
    ```bash
    npm install @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
@@ -27,4 +30,4 @@ Once your independent backend URL is live:
    npx cap add android
    npx cap sync
    ```
-3. Open Xcode (`npx cap open ios`) to archive and submit via your **Apple Developer** account ($99/yr), or Android Studio (`npx cap open android`) to build an `.aab` and submit via your **Google Play Console** account ($25 one-time).
+3. Open Xcode (`npx cap open ios`) to submit via your **Apple Developer** account ($99/yr), or Android Studio (`npx cap open android`) to build an `.aab` and submit via **Google Play Console** ($25 one-time).

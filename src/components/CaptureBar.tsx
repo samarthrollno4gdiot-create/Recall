@@ -19,6 +19,7 @@ import {
 
 export interface CapturePayload {
   text: string;
+  transcript?: string;
   file?: {
     name: string;
     mimeType: string;
@@ -92,15 +93,18 @@ export function CaptureBar({
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDraggingWindow, setIsDraggingWindow] = useState(false);
 
-  // Voice recording (MediaRecorder API)
+  // Voice recording (MediaRecorder API + optional free browser SpeechRecognition)
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [liveTranscript, setLiveTranscript] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
   const cancelRecordingRef = useRef(false);
   const recordStartRef = useRef<number>(0);
+  const transcriptRef = useRef<string>("");
+  const recognitionRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -165,10 +169,15 @@ export function CaptureBar({
     };
   }, []);
 
-  // Cleanup active MediaRecorder stream on unmount
+  // Cleanup active MediaRecorder stream and SpeechRecognition on unmount
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // ignore
+      }
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -266,7 +275,62 @@ export function CaptureBar({
       chunksRef.current = [];
       cancelRecordingRef.current = false;
       recordStartRef.current = Date.now();
+      transcriptRef.current = "";
+      setLiveTranscript("");
       setRecordSeconds(0);
+
+      // Start free browser SpeechRecognition in parallel if supported
+      const w = window as unknown as {
+        SpeechRecognition?: new () => {
+          continuous: boolean;
+          interimResults: boolean;
+          lang: string;
+          onresult: ((e: {
+            results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
+          }) => void) | null;
+          onerror: (() => void) | null;
+          start: () => void;
+          stop: () => void;
+          abort: () => void;
+        };
+        webkitSpeechRecognition?: new () => {
+          continuous: boolean;
+          interimResults: boolean;
+          lang: string;
+          onresult: ((e: {
+            results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
+          }) => void) | null;
+          onerror: (() => void) | null;
+          start: () => void;
+          stop: () => void;
+          abort: () => void;
+        };
+      };
+      const SpeechCtor = w.SpeechRecognition || w.webkitSpeechRecognition;
+      if (SpeechCtor) {
+        try {
+          const rec = new SpeechCtor();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.lang = document.documentElement.lang || navigator.language || "en-US";
+          rec.onresult = (event) => {
+            let full = "";
+            for (let i = 0; i < event.results.length; i += 1) {
+              full += `${event.results[i][0]?.transcript || ""} `;
+            }
+            const clean = full.replace(/\s+/g, " ").trim();
+            transcriptRef.current = clean;
+            setLiveTranscript(clean);
+          };
+          rec.onerror = () => {
+            // Audio recording continues safely even if browser speech service is unavailable
+          };
+          rec.start();
+          recognitionRef.current = rec;
+        } catch {
+          recognitionRef.current = null;
+        }
+      }
 
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
@@ -279,9 +343,18 @@ export function CaptureBar({
           window.clearInterval(timerRef.current);
           timerRef.current = null;
         }
+        try {
+          recognitionRef.current?.stop();
+        } catch {
+          // ignore
+        }
+        recognitionRef.current = null;
         stream.getTracks().forEach((t) => t.stop());
         streamRef.current = null;
         setIsRecording(false);
+        const capturedTranscript = transcriptRef.current.trim();
+        transcriptRef.current = "";
+        setLiveTranscript("");
 
         if (cancelRecordingRef.current || chunksRef.current.length === 0) {
           chunksRef.current = [];
@@ -306,6 +379,7 @@ export function CaptureBar({
             blob.size <= 2 * 1024 * 1024 ? `data:${cleanMime};base64,${base64}` : undefined;
           await onCapture({
             text: text.trim(),
+            transcript: capturedTranscript || undefined,
             file: {
               name: `voice-note-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}.${ext}`,
               mimeType: cleanMime,
@@ -340,6 +414,12 @@ export function CaptureBar({
 
   const stopRecording = (cancel = false) => {
     cancelRecordingRef.current = cancel;
+    try {
+      if (cancel) recognitionRef.current?.abort();
+      else recognitionRef.current?.stop();
+    } catch {
+      // ignore
+    }
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
       mediaRecorderRef.current.stop();
     }
@@ -436,10 +516,10 @@ export function CaptureBar({
                     aria-hidden="true"
                     className="w-2.5 h-2.5 rounded-full bg-[#DC2626] animate-pulse shrink-0"
                   />
-                  <span className="text-sm font-medium text-[#111827] dark:text-[#F3F4F6]">
-                    Listening…
+                  <span className="text-sm font-medium text-[#111827] dark:text-[#F3F4F6] truncate">
+                    {liveTranscript || "Listening…"}
                   </span>
-                  <span className="font-mono text-sm tabular-nums text-[#6B7280] dark:text-[#9CA3AF]">
+                  <span className="font-mono text-sm tabular-nums text-[#6B7280] dark:text-[#9CA3AF] shrink-0">
                     {formatTimer(recordSeconds)}
                   </span>
                 </div>

@@ -22,6 +22,7 @@ import type {
 } from "./types";
 import { getSoonestUpcoming, shareMemoryCard, shareRecallApp } from "./utils/actions";
 import { CATEGORY_THEMES, parsePrimaryAmount } from "./utils/categoryTheme";
+import { extractLocalMemory, replyLocalHeyo, searchLocalMemories } from "./utils/localEngine";
 import {
   convertCurrency,
   detectCurrencyFromString,
@@ -233,74 +234,38 @@ export default function App() {
     return [...list].sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
   }, [activeView, activeMemories, archivedMemories, soonMemories, categoryFilter, searchResult, searchQuery]);
 
-  const apiLocale = useMemo(
-    () => ({
-      country: countryPreset.name,
-      languageName: langInfo.name,
-      currency: currencyCode,
-    }),
-    [countryPreset.name, langInfo.name, currencyCode]
-  );
-
-  const compactForApi = useCallback(
-    (items: MemoryItem[]) =>
-      items.map((m) => ({
-        id: m.id,
-        title: m.title,
-        summary: m.summary,
-        rawText: m.rawText,
-        transcript: m.transcript,
-        category: m.category,
-        createdAt: m.createdAt,
-        entities: m.entities,
-        linkTldr: m.linkTldr,
-        isTemporary: m.isTemporary,
-        threadLabel: m.threadLabel,
-      })),
-    []
-  );
-
   const handleCapture = async (payload: CapturePayload) => {
     setIsCapturing(true);
     setCaptureError(null);
     try {
-      const res = await fetch("/api/memories/extract", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: payload.text,
-          locale: apiLocale,
-          file: payload.file
-            ? {
-                name: payload.file.name,
-                mimeType: payload.file.mimeType,
-                data: payload.file.data,
-              }
-            : undefined,
-          existingSummaries: activeMemories.slice(0, 35).map((m) => ({
-            id: m.id,
-            title: m.title,
-            category: m.category,
-            summary: m.summary,
-            threadLabel: m.threadLabel,
-          })),
-        }),
+      const data = extractLocalMemory({
+        text: payload.text,
+        transcript: payload.transcript,
+        file: payload.file
+          ? {
+              kind: payload.file.kind === "text" ? "pdf" : payload.file.kind,
+              name: payload.file.name,
+              mimeType: payload.file.mimeType,
+            }
+          : undefined,
+        existingSummaries: activeMemories.slice(0, 60).map((m) => ({
+          id: m.id,
+          title: m.title,
+          category: m.category,
+          summary: m.summary,
+          threadLabel: m.threadLabel,
+        })),
       });
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "Could not save this memory right now.");
-      }
-
       const highlightLabel =
-        (Array.isArray(data.entities?.amounts) && data.entities.amounts[0]) ||
-        (Array.isArray(data.entities?.codes) && data.entities.codes[0]) ||
-        (Array.isArray(data.entities?.phones) && data.entities.phones[0]) ||
+        data.entities.amounts[0] ||
+        data.entities.codes[0] ||
+        data.entities.phones[0] ||
         undefined;
 
       const newId = `mem-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-      const relatedIds: string[] = Array.isArray(data.relatedIds) ? data.relatedIds : [];
-      const threadLabel: string | undefined = data.threadLabel || undefined;
+      const relatedIds = data.relatedIds;
+      const threadLabel = data.threadLabel || undefined;
 
       const newItem: MemoryItem = {
         id: newId,
@@ -310,17 +275,9 @@ export default function App() {
         transcript: data.transcript || undefined,
         category: data.category || "Idea",
         createdAt: new Date().toISOString(),
-        entities: {
-          phones: data.entities?.phones || [],
-          emails: data.entities?.emails || [],
-          urls: data.entities?.urls || [],
-          addresses: data.entities?.addresses || [],
-          amounts: data.entities?.amounts || [],
-          codes: data.entities?.codes || [],
-          dates: data.entities?.dates || [],
-        },
-        linkTldr: Array.isArray(data.linkTldr) ? data.linkTldr.slice(0, 2) : [],
-        isTemporary: Boolean(data.isTemporary),
+        entities: data.entities,
+        linkTldr: data.linkTldr,
+        isTemporary: data.isTemporary,
         temporaryReason: data.temporaryReason || undefined,
         autoArchiveAt: null,
         relatedIds,
@@ -378,25 +335,13 @@ export default function App() {
     setIsSearching(true);
     setSearchError(null);
     try {
-      const res = await fetch("/api/memories/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          query: q,
-          locale: apiLocale,
-          memories: compactForApi(activeMemories),
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "Search failed. Please try again.");
-      }
+      const data = searchLocalMemories(q, activeMemories);
       setSearchResult({
         query: q,
-        directAnswer: data.directAnswer || "",
-        highlightValue: data.highlightValue || "",
-        matchedIds: Array.isArray(data.matchedIds) ? data.matchedIds : [],
-        confidence: data.confidence || "medium",
+        directAnswer: data.directAnswer,
+        highlightValue: data.highlightValue,
+        matchedIds: data.matchedIds,
+        confidence: data.confidence,
       });
       if (activeView === "archive") {
         setActiveView("stream");
@@ -411,7 +356,7 @@ export default function App() {
   const handleSendHeyo = async (
     text: string,
     mode: HeyoMode,
-    coords?: { latitude: number; longitude: number }
+    _coords?: { latitude: number; longitude: number }
   ) => {
     setHeyoError(null);
     const userMsg: HeyoMessage = {
@@ -421,36 +366,22 @@ export default function App() {
       mode,
       createdAt: new Date().toISOString(),
     };
-    const nextHistory = [...heyoMessages, userMsg];
-    setHeyoMessages(nextHistory);
+    setHeyoMessages((prev) => [...prev, userMsg]);
     setHeyoSending(true);
 
     try {
-      const res = await fetch("/api/heyo/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode,
-          coords,
-          locale: apiLocale,
-          messages: nextHistory.slice(-14).map((m) => ({
-            role: m.role,
-            content: m.content,
-          })),
-          memories: compactForApi(activeMemories),
-        }),
+      const data = replyLocalHeyo(text, activeMemories, mode, {
+        mapProvider,
+        currency: currencyCode,
+        intlLocale: countryPreset.intlLocale,
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || "heyo couldn't respond right now.");
-      }
       const replyMsg: HeyoMessage = {
-        id: `heyo-a-${Date.now()}`,
+        id: `heyo-a-${Date.now() + 1}`,
         role: "assistant",
-        content: data.reply || "",
+        content: data.reply,
         mode,
-        citedIds: Array.isArray(data.citedIds) ? data.citedIds : [],
-        sources: Array.isArray(data.sources) ? data.sources : [],
+        citedIds: data.citedIds,
+        sources: data.sources,
         createdAt: new Date().toISOString(),
       };
       setHeyoMessages((prev) => [...prev, replyMsg]);
