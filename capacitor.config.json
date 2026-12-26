@@ -1,0 +1,15 @@
+{
+  "appId": "app.recall.braindump",
+  "appName": "Recall",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "url": "https://YOUR_DEPLOYED_DOMAIN.example.com"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 800,
+      "backgroundColor": "#F6F7F9"
+    }
+  }
+}

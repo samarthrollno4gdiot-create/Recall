@@ -1,0 +1,6 @@
+{
+  "name": "Recall",
+  "description": "Zero-folder AI brain dump. Save text, screenshots, PDFs, links, and voice notes—find anything later in plain English.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

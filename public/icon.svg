@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="recallGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="50%" stop-color="#6D28D9" />
+      <stop offset="100%" stop-color="#E11D48" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#recallGrad)" />
+  <rect x="132" y="136" width="248" height="240" rx="44" fill="rgba(255,255,255,0.18)" />
+  <path d="M188 214h136M188 264h96M188 314h64" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round" />
+  <circle cx="328" cy="314" r="18" fill="#FFFFFF" />
+</svg>

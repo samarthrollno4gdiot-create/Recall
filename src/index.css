@@ -1,0 +1,80 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  /* Senior / Big Text Mode scales root typography cleanly across the entire app */
+  html.big-text {
+    font-size: 18px;
+  }
+
+  body {
+    overflow-x: clip;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hide scrollbars cleanly on horizontal filter strips */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
+
+/* Soft atmospheric color aura behind the canvas top */
+.recall-aura {
+  background-image:
+    radial-gradient(60% 38% at 12% 0%, rgba(99, 102, 241, 0.14), transparent 70%),
+    radial-gradient(50% 32% at 88% 4%, rgba(244, 63, 94, 0.10), transparent 70%),
+    radial-gradient(45% 28% at 50% 10%, rgba(14, 165, 233, 0.10), transparent 75%);
+}
+
+.dark .recall-aura {
+  background-image:
+    radial-gradient(55% 38% at 12% 0%, rgba(99, 102, 241, 0.22), transparent 70%),
+    radial-gradient(48% 30% at 88% 4%, rgba(244, 63, 94, 0.14), transparent 70%),
+    radial-gradient(45% 28% at 50% 10%, rgba(56, 189, 248, 0.12), transparent 75%);
+}
+
+/* Safe-area spacing helpers for thumb-friendly bottom bar */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* Gentle compositor-only arrival transition */
+@keyframes recall-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-recall-in {
+  animation: recall-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-recall-in {
+    animation: none;
+  }
+}
